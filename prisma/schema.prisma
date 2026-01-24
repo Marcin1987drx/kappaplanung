@@ -1,0 +1,1304 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Konto {
+  id                       String                    @id @default(cuid())
+  email                    String                    @unique
+  hasloHash                String
+  rola                     RolaUzytkownika           @default(pracownik)
+  statusKonta              StatusKonta               @default(oczekuje_aktywacji)
+  tokenAktywacyjny         String?                   @unique
+  tokenResetuHasla         String?                   @unique
+  tokenWaznyDo             DateTime?
+  dwuetapoweAktywne        Boolean                   @default(false)
+  sekret2FA                String?
+  ostatnieLogowanie        DateTime?
+  ostatnieIP               String?
+  liczbaProb               Int                       @default(0)
+  zablokowanyDo            DateTime?
+  motyw                    String                    @default("system")
+  jezyk                    String                    @default("pl")
+  powiadomieniaEmail       Boolean                   @default(true)
+  powiadomieniaInApp       Boolean                   @default(true)
+  createdAt                DateTime                  @default(now())
+  updatedAt                DateTime                  @updatedAt
+  uzytkownikId             String?                   @unique
+  autorAlertu              AlertSystemowy[]          @relation("AutorAlertu")
+  czlonkostwaKanalow       CzlonekKanalu[]
+  uzytkownik               Uzytkownik?               @relation(fields: [uzytkownikId], references: [id])
+  logiAktywnosci           LogAktywnosci[]
+  potwierdzeniaAlertow     PotwierdzenieAlertu[]
+  powiadomienia            Powiadomienie[]
+  reakcje                  ReakcjaWiadomosci[]
+  sesje                    Sesja[]
+  statusyOdczytu           StatusOdczytuWiadomosci[]
+  ustawieniaDostepuModulow UstawienieDostepuModulu[]
+  wysłaneWiadomosci       Wiadomosc[]
+  wzmianki                 WzmiankaWiadomosci[]
+
+  @@index([email])
+  @@index([statusKonta])
+  @@map("konta")
+}
+
+model Sesja {
+  id         String   @id @default(cuid())
+  tokenSesji String   @unique
+  adresIP    String?
+  userAgent  String?
+  wygasa     DateTime
+  createdAt  DateTime @default(now())
+  kontoId    String
+  konto      Konto    @relation(fields: [kontoId], references: [id], onDelete: Cascade)
+
+  @@index([tokenSesji])
+  @@index([kontoId])
+  @@map("sesje")
+}
+
+model UstawienieDostepuModulu {
+  id                String  @id @default(cuid())
+  modul             String
+  mozliwoscOdczytu  Boolean @default(true)
+  mozliwoscZapisu   Boolean @default(false)
+  mozliwoscUsuwania Boolean @default(false)
+  kontoId           String
+  konto             Konto   @relation(fields: [kontoId], references: [id], onDelete: Cascade)
+
+  @@unique([kontoId, modul])
+  @@map("ustawienia_dostepu_modulow")
+}
+
+model LogAktywnosci {
+  id                String       @id @default(cuid())
+  kontoId           String?
+  emailUzytkownika  String?
+  imieNazwisko      String?
+  rola              String?
+  typAkcji          TypAkcji
+  modul             ModulSystemu
+  poziom            PoziomLogu   @default(INFO)
+  typZasobu         String?
+  idZasobu          String?
+  nazwaZasobu       String?
+  opis              String
+  szczegoly         String?
+  stanPrzed         String?
+  stanPo            String?
+  zmienionePola     String?
+  adresIP           String?
+  userAgent         String?
+  metodaHTTP        String?
+  sciezkaURL        String?
+  czasWykonania     Int?
+  sukces            Boolean      @default(true)
+  komunikatBledu    String?
+  kodBledu          String?
+  wymagaRetencji    Boolean      @default(false)
+  zgodnyGDPR        Boolean      @default(true)
+  hashIntegralnosci String?
+  createdAt         DateTime     @default(now())
+  konto             Konto?       @relation(fields: [kontoId], references: [id])
+
+  @@index([kontoId])
+  @@index([typAkcji])
+  @@index([modul])
+  @@index([poziom])
+  @@index([createdAt])
+  @@index([typZasobu, idZasobu])
+  @@map("logi_aktywnosci")
+}
+
+model RaportAudytowy {
+  id                      String   @id @default(cuid())
+  dataOd                  DateTime
+  dataDo                  DateTime
+  liczbaLogow             Int
+  liczbaLogowan           Int
+  liczbaBlędow           Int
+  liczbaZmian             Int
+  statystykiPerModul      String
+  statystykiPerUzytkownik String
+  anomalie                String?
+  wygenerowanoPrzez       String?
+  format                  String   @default("JSON")
+  plikRaportu             String?
+  createdAt               DateTime @default(now())
+
+  @@index([dataOd, dataDo])
+  @@map("raporty_audytowe")
+}
+
+model Powiadomienie {
+  id               String           @id @default(cuid())
+  typ              TypPowiadomienia @default(INFO)
+  tytul            String
+  tresc            String
+  link             String?
+  przeczytane      Boolean          @default(false)
+  dataPrzeczytania DateTime?
+  typZasobu        String?
+  idZasobu         String?
+  kontoId          String
+  createdAt        DateTime         @default(now())
+  konto            Konto            @relation(fields: [kontoId], references: [id], onDelete: Cascade)
+
+  @@index([kontoId, przeczytane])
+  @@index([createdAt])
+  @@map("powiadomienia")
+}
+
+model Uzytkownik {
+  id                         String                 @id @default(cuid())
+  imie                       String
+  nazwisko                   String?
+  email                      String?                @unique
+  telefon                    String?
+  stanowisko                 String?
+  dataZatrudnienia           DateTime?
+  kolor                      String                 @default("#3b82f6")
+  status                     StatusPracownika       @default(aktywny)
+  notatki                    String?
+  createdAt                  DateTime               @default(now())
+  updatedAt                  DateTime               @updatedAt
+  zdjecie                    String?
+  dokumenty                  Dokument[]
+  historiaXP                 HistoriaXP[]
+  komentarze                 Komentarz[]
+  komentarzeTygodnie         KomentarzTydzien[]
+  konto                      Konto?
+  kudosOtrzymane             Kudos[]                @relation("KudosOtrzymane")
+  kudosWyslane               Kudos[]                @relation("KudosWyslane")
+  kwalifikacje               Kwalifikacja[]
+  ogloszenia                 Ogloszenie[]
+  przypisania                Przypisanie[]
+  przyznaneOdznaki           PrzyznanaOdznaka[]
+  statystyki                 StatystykiUzytkownika?
+  urlopTygodnie              UrlopTydzien[]
+  wnioskiUrlopoweRozpatrzone WniosekUrlopowy[]      @relation("WnioskiUrlopoweRozpatrzone")
+  wnioskiUrlopoweZlozone     WniosekUrlopowy[]      @relation("WnioskiUrlopoweZlozone")
+  wpisyObecnosci             WpisObecnosci[]
+  zamianyZatwierdzone        ZamianaZmiany[]        @relation("ZamianyZatwierdzone")
+  zamianyOtrzymane           ZamianaZmiany[]        @relation("ZamianyOtrzymane")
+  zamianyProponowane         ZamianaZmiany[]        @relation("ZamianyProponowane")
+
+  @@map("uzytkownicy")
+}
+
+model Kwalifikacja {
+  id            String     @id @default(cuid())
+  nazwa         String
+  dataUzyskania DateTime?
+  dataWaznosci  DateTime?
+  poziom        Int?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  uzytkownikId  String
+  uzytkownik    Uzytkownik @relation(fields: [uzytkownikId], references: [id], onDelete: Cascade)
+
+  @@map("kwalifikacje")
+}
+
+model UrlopTydzien {
+  id           String     @id @default(cuid())
+  rok          Int
+  tydzien      Int
+  urlop        Boolean    @default(false)
+  uzytkownikId String
+  uzytkownik   Uzytkownik @relation(fields: [uzytkownikId], references: [id], onDelete: Cascade)
+
+  @@unique([uzytkownikId, rok, tydzien])
+  @@map("urlopy_tygodnie")
+}
+
+model KomentarzTydzien {
+  id           String     @id @default(cuid())
+  rok          Int
+  tydzien      Int
+  komentarz    String
+  uzytkownikId String
+  uzytkownik   Uzytkownik @relation(fields: [uzytkownikId], references: [id], onDelete: Cascade)
+
+  @@unique([uzytkownikId, rok, tydzien])
+  @@map("komentarze_tygodnie")
+}
+
+model ZadanieTygodniowe {
+  id             String                @id @default(cuid())
+  tytul          String
+  opis           String?
+  priorytet      PriorytetZadania      @default(normalny)
+  status         StatusZadaniaTyg      @default(do_zrobienia)
+  kategoria      KategoriaZadania      @default(inne)
+  termin         DateTime?
+  czasSzacowany  Int?                  // w minutach
+  czasSpedzony   Int?                  @default(0)
+  tagi           String?               // JSON array
+  powiazanyId    String?
+  powiazanyTyp   String?               // checklista, dokument, szkolenie, projekt, link
+  powiazanaNazwa String?
+  powiazanyUrl   String?               // URL do przekierowania (link zewnętrzny lub wewnętrzny)
+  rok            Int
+  tydzien        Int
+  dzienTygodnia  Int?                  // 0=Pn, 1=Wt, 2=Sr, 3=Cz, 4=Pt, 5=Sb, 6=Nd, null=backlog
+  kolejnosc      Int                   @default(0)
+  wykonanePrzez  String?
+  dataWykonania  DateTime?
+  przenoszone    Int                   @default(0)
+  uzytkownikId   String
+  projektId      String?               // Opcjonalne powiązanie z projektem z grafiku
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  @@index([uzytkownikId, rok, tydzien])
+  @@index([uzytkownikId, rok, tydzien, dzienTygodnia])
+  @@index([status])
+  @@index([projektId])
+  @@map("zadania_tygodniowe")
+}
+
+model Projekt {
+  id               String            @id @default(cuid())
+  nazwa            String
+  klient           String
+  status           StatusProjektu    @default(planowany)
+  typ              TypProjektu?
+  start            DateTime?
+  koniec           DateTime?
+  kw               Int?
+  czasPrzewidywany Int?
+  uwagi            String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  czesci           CzescProjektu[]
+  dokumenty        Dokument[]
+  kanalyWiadomosci KanalWiadomosci[]
+  przypisania      Przypisanie[]
+  uwagiPerKw       UwagaProjektKw[]
+  wpisyObecnosci   WpisObecnosci[]
+
+  @@map("projekty")
+}
+
+model CzescProjektu {
+  id                String        @id @default(cuid())
+  nazwa             String
+  sapNumer          String?
+  iloscAudyt        Int           @default(0)
+  czasAudyt         Int           @default(0)
+  iloscPrzyczepnosc Int           @default(0)
+  czasPrzyczepnosc  Int           @default(0)
+  zdjecie           String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  projektId         String
+  projekt           Projekt       @relation(fields: [projektId], references: [id], onDelete: Cascade)
+  dokumenty         Dokument[]
+  przypisania       Przypisanie[]
+  zalaczniki        Zalacznik[]
+
+  @@map("czesci_projektow")
+}
+
+model Zalacznik {
+  id        String        @id @default(cuid())
+  nazwa     String
+  typ       String
+  data      String
+  rozmiar   Int
+  createdAt DateTime      @default(now())
+  czescId   String
+  czesc     CzescProjektu @relation(fields: [czescId], references: [id], onDelete: Cascade)
+
+  @@map("zalaczniki")
+}
+
+model Dokument {
+  id                 String                @id @default(cuid())
+  nazwa              String
+  nazwaPliku         String
+  opis               String?
+  kategoria          KategoriaDokumentu    @default(inne)
+  mimeType           String
+  rozmiar            Int
+  sciezka            String
+  miniatura          String?
+  trescPelna         String?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+  projektId          String?
+  czescId            String?
+  uzytkownikId       String?
+  jezyk              String?
+  kluczoweSlowaAuto  String?
+  liczbaSlow         Int?
+  liczbaStron        Int?
+  ostatnieOtwarcie   DateTime?
+  wyodrebnioneDaty   String?
+  wyodrebnioneNumery String?
+  uzytkownik         Uzytkownik?           @relation(fields: [uzytkownikId], references: [id])
+  czesc              CzescProjektu?        @relation(fields: [czescId], references: [id])
+  projekt            Projekt?              @relation(fields: [projektId], references: [id])
+  pytaniaChecklisty  DokumentPytanie[]
+  tagi               DokumentTag[]
+  zalaczkiWiadomosci ZalacznikWiadomosci[]
+
+  @@index([projektId])
+  @@index([czescId])
+  @@index([uzytkownikId])
+  @@index([kategoria])
+  @@map("dokumenty")
+}
+
+model DokumentPytanie {
+  dokumentId String
+  pytanieId  String
+  opis       String?
+  createdAt  DateTime          @default(now())
+  pytanie    PytanieChecklisty @relation(fields: [pytanieId], references: [id], onDelete: Cascade)
+  dokument   Dokument          @relation(fields: [dokumentId], references: [id], onDelete: Cascade)
+
+  @@id([dokumentId, pytanieId])
+  @@map("dokumenty_pytania")
+}
+
+model Tag {
+  id        String        @id @default(cuid())
+  nazwa     String        @unique
+  kolor     String        @default("#6b7280")
+  dokumenty DokumentTag[]
+
+  @@map("tagi")
+}
+
+model DokumentTag {
+  dokumentId String
+  tagId      String
+  tag        Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  dokument   Dokument @relation(fields: [dokumentId], references: [id], onDelete: Cascade)
+
+  @@id([dokumentId, tagId])
+  @@map("dokumenty_tagi")
+}
+
+model UwagaProjektKw {
+  id        String  @id @default(cuid())
+  rok       Int
+  tydzien   Int
+  uwaga     String
+  projektId String
+  projekt   Projekt @relation(fields: [projektId], references: [id], onDelete: Cascade)
+
+  @@unique([projektId, rok, tydzien])
+  @@map("uwagi_projektow_kw")
+}
+
+model Przypisanie {
+  id           String         @id @default(cuid())
+  rok          Int
+  tydzien      Int
+  zmiana       Int            @default(1)
+  typZadania   TypZadania
+  komentarz    String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  projektId    String
+  uzytkownikId String
+  czescId      String?
+  czesc        CzescProjektu? @relation(fields: [czescId], references: [id])
+  uzytkownik   Uzytkownik     @relation(fields: [uzytkownikId], references: [id], onDelete: Cascade)
+  projekt      Projekt        @relation(fields: [projektId], references: [id], onDelete: Cascade)
+
+  @@index([rok, tydzien])
+  @@index([uzytkownikId])
+  @@index([projektId])
+  @@map("przypisania")
+}
+
+model Checklista {
+  id        String              @id @default(cuid())
+  nazwa     String
+  opis      String?
+  kategoria String?
+  aktywna   Boolean             @default(true)
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+  audyty    Audyt[]
+  pytania   PytanieChecklisty[]
+
+  @@map("checklisty")
+}
+
+model PytanieChecklisty {
+  id            String            @id @default(cuid())
+  tresc         String
+  kolejnosc     Int               @default(0)
+  wymagane      Boolean           @default(true)
+  typOdpowiedzi String            @default("tak_nie")
+  createdAt     DateTime          @default(now())
+  checklistaId  String
+  dokumenty     DokumentPytanie[]
+  odpowiedzi    OdpowiedzAudytu[]
+  checklista    Checklista        @relation(fields: [checklistaId], references: [id], onDelete: Cascade)
+
+  @@map("pytania_checklisty")
+}
+
+model Audyt {
+  id           String            @id @default(cuid())
+  dataAudytu   DateTime
+  status       StatusAudytu      @default(zaplanowany)
+  notatki      String?
+  wynik        Float?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  checklistaId String
+  audytorId    String?
+  checklista   Checklista        @relation(fields: [checklistaId], references: [id])
+  odpowiedzi   OdpowiedzAudytu[]
+
+  @@map("audyty")
+}
+
+model OdpowiedzAudytu {
+  id        String            @id @default(cuid())
+  odpowiedz String
+  komentarz String?
+  createdAt DateTime          @default(now())
+  audytId   String
+  pytanieId String
+  pytanie   PytanieChecklisty @relation(fields: [pytanieId], references: [id])
+  audyt     Audyt             @relation(fields: [audytId], references: [id], onDelete: Cascade)
+
+  @@unique([audytId, pytanieId])
+  @@map("odpowiedzi_audytow")
+}
+
+model Komentarz {
+  id         String      @id @default(cuid())
+  tresc      String
+  typZasobu  String
+  idZasobu   String
+  rodzicId   String?
+  wzmianki   String?
+  autorId    String
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  autor      Uzytkownik  @relation(fields: [autorId], references: [id], onDelete: Cascade)
+  rodzic     Komentarz?  @relation("OdpowiedziKomentarza", fields: [rodzicId], references: [id])
+  odpowiedzi Komentarz[] @relation("OdpowiedziKomentarza")
+
+  @@index([typZasobu, idZasobu])
+  @@index([autorId])
+  @@map("komentarze")
+}
+
+model SzablonProjektu {
+  id                String   @id @default(cuid())
+  nazwa             String
+  opis              String?
+  strukturaProjektu String
+  aktywny           Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@map("szablony_projektow")
+}
+
+model SzablonChecklisty {
+  id        String   @id @default(cuid())
+  nazwa     String
+  opis      String?
+  kategoria String?
+  pytania   String
+  aktywny   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("szablony_checklisty")
+}
+
+model ZadanieCykliczne {
+  id                String               @id @default(cuid())
+  nazwa             String
+  opis              String?
+  czestotliwosc     CzestotliwoscZadania
+  dzienTygodnia     Int?
+  dzienMiesiaca     Int?
+  godzina           Int?
+  typZadania        String
+  parametry         String?
+  aktywne           Boolean              @default(true)
+  ostatnieWykonanie DateTime?
+  nastepneWykonanie DateTime?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@map("zadania_cykliczne")
+}
+
+model UstawienieSystemu {
+  id        String   @id @default(cuid())
+  klucz     String   @unique
+  wartosc   String
+  opis      String?
+  typ       String   @default("string")
+  kategoria String   @default("ogolne")
+  updatedAt DateTime @updatedAt
+
+  @@map("ustawienia_systemu")
+}
+
+model EksportDanych {
+  id             String         @id @default(cuid())
+  typ            String
+  format         String
+  status         StatusEksportu @default(oczekuje)
+  dataOd         DateTime?
+  dataDo         DateTime?
+  moduly         String?
+  sciezkaPliku   String?
+  rozmiar        Int?
+  komunikatBledu String?
+  zamowionyPrzez String?
+  createdAt      DateTime       @default(now())
+  zakonczonyO    DateTime?
+
+  @@map("eksporty_danych")
+}
+
+model KanalWiadomosci {
+  id             String          @id @default(cuid())
+  nazwa          String
+  opis           String?
+  typ            TypKanalu       @default(zespolowy)
+  ikona          String?
+  kolor          String?
+  projektId      String?
+  tylkoOdczyt    Boolean         @default(false)
+  archiwum       Boolean         @default(false)
+  utworzonyPrzez String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  czlonkowie     CzlonekKanalu[]
+  projekt        Projekt?        @relation(fields: [projektId], references: [id])
+  wiadomosci     Wiadomosc[]
+
+  @@index([typ])
+  @@index([projektId])
+  @@map("kanaly_wiadomosci")
+}
+
+model CzlonekKanalu {
+  id                String          @id @default(cuid())
+  kanalId           String
+  kontoId           String
+  mozePisac         Boolean         @default(true)
+  administrator     Boolean         @default(false)
+  wyciszony         Boolean         @default(false)
+  ostatnioOdczytane DateTime?
+  createdAt         DateTime        @default(now())
+  konto             Konto           @relation(fields: [kontoId], references: [id], onDelete: Cascade)
+  kanal             KanalWiadomosci @relation(fields: [kanalId], references: [id], onDelete: Cascade)
+
+  @@unique([kanalId, kontoId])
+  @@index([kontoId])
+  @@map("czlonkowie_kanalow")
+}
+
+model Wiadomosc {
+  id             String                    @id @default(cuid())
+  tresc          String
+  trescHTML      String?
+  priorytet      String                    @default("normalny")
+  edytowana      Boolean                   @default(false)
+  dataEdycji     DateTime?
+  kanalId        String
+  autorId        String
+  odpowiedzNaId  String?
+  przypieta      Boolean                   @default(false)
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+  reakcje        ReakcjaWiadomosci[]
+  statusyOdczytu StatusOdczytuWiadomosci[]
+  odpowiedzNa    Wiadomosc?                @relation("OdpowiedziWiadomosci", fields: [odpowiedzNaId], references: [id])
+  odpowiedzi     Wiadomosc[]               @relation("OdpowiedziWiadomosci")
+  autor          Konto                     @relation(fields: [autorId], references: [id], onDelete: Cascade)
+  kanal          KanalWiadomosci           @relation(fields: [kanalId], references: [id], onDelete: Cascade)
+  wzmianki       WzmiankaWiadomosci[]
+  zalaczniki     ZalacznikWiadomosci[]
+
+  @@index([kanalId])
+  @@index([autorId])
+  @@index([createdAt])
+  @@map("wiadomosci")
+}
+
+model WzmiankaWiadomosci {
+  id          String    @id @default(cuid())
+  wiadomoscId String
+  kontoId     String
+  konto       Konto     @relation(fields: [kontoId], references: [id], onDelete: Cascade)
+  wiadomosc   Wiadomosc @relation(fields: [wiadomoscId], references: [id], onDelete: Cascade)
+
+  @@unique([wiadomoscId, kontoId])
+  @@map("wzmianki_wiadomosci")
+}
+
+model ZalacznikWiadomosci {
+  id          String    @id @default(cuid())
+  wiadomoscId String
+  nazwa       String
+  nazwaPliku  String
+  mimeType    String
+  rozmiar     Int
+  sciezka     String
+  miniatura   String?
+  dokumentId  String?
+  createdAt   DateTime  @default(now())
+  dokument    Dokument? @relation(fields: [dokumentId], references: [id])
+  wiadomosc   Wiadomosc @relation(fields: [wiadomoscId], references: [id], onDelete: Cascade)
+
+  @@index([wiadomoscId])
+  @@map("zalaczniki_wiadomosci")
+}
+
+model ReakcjaWiadomosci {
+  id          String    @id @default(cuid())
+  wiadomoscId String
+  kontoId     String
+  emotikon    String
+  createdAt   DateTime  @default(now())
+  konto       Konto     @relation(fields: [kontoId], references: [id], onDelete: Cascade)
+  wiadomosc   Wiadomosc @relation(fields: [wiadomoscId], references: [id], onDelete: Cascade)
+
+  @@unique([wiadomoscId, kontoId, emotikon])
+  @@index([wiadomoscId])
+  @@map("reakcje_wiadomosci")
+}
+
+model StatusOdczytuWiadomosci {
+  id          String           @id @default(cuid())
+  wiadomoscId String
+  kontoId     String
+  status      StatusWiadomosci @default(doreczona)
+  dataOdczytu DateTime?
+  konto       Konto            @relation(fields: [kontoId], references: [id], onDelete: Cascade)
+  wiadomosc   Wiadomosc        @relation(fields: [wiadomoscId], references: [id], onDelete: Cascade)
+
+  @@unique([wiadomoscId, kontoId])
+  @@map("statusy_odczytu_wiadomosci")
+}
+
+model AlertSystemowy {
+  id                  String                @id @default(cuid())
+  tytul               String
+  tresc               String
+  trescHTML           String?
+  poziom              PoziomAlertu          @default(info)
+  aktywny             Boolean               @default(true)
+  wymagaPotwierdzenia Boolean               @default(false)
+  przypiety           Boolean               @default(false)
+  dataOd              DateTime              @default(now())
+  dataDo              DateTime?
+  autorId             String?
+  dlaRol              String?
+  dlaKont             String?
+  linkUrl             String?
+  linkTekst           String?
+  liczbaWyswietlen    Int                   @default(0)
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  autor               Konto?                @relation("AutorAlertu", fields: [autorId], references: [id])
+  potwierdzenia       PotwierdzenieAlertu[]
+
+  @@index([aktywny])
+  @@index([poziom])
+  @@index([dataOd, dataDo])
+  @@map("alerty_systemowe")
+}
+
+model PotwierdzenieAlertu {
+  id                String         @id @default(cuid())
+  alertId           String
+  kontoId           String
+  dataPrzeczytania  DateTime       @default(now())
+  dataPotwierdzenia DateTime?
+  konto             Konto          @relation(fields: [kontoId], references: [id], onDelete: Cascade)
+  alert             AlertSystemowy @relation(fields: [alertId], references: [id], onDelete: Cascade)
+
+  @@unique([alertId, kontoId])
+  @@map("potwierdzenia_alertow")
+}
+
+model StatystykiUzytkownika {
+  id                          String            @id @default(cuid())
+  uzytkownikId                String            @unique
+  xp                          Int               @default(0)
+  poziom                      PoziomUzytkownika @default(stazysta)
+  aktualnyStreak              Int               @default(0)
+  najdluzszyStreak            Int               @default(0)
+  ostatniDzienStreaka         DateTime?
+  dniObecnosci                Int               @default(0)
+  dniNieobecnosci             Int               @default(0)
+  dniUrlopu                   Int               @default(0)
+  spolnienia                  Int               @default(0)
+  wykonaneChecklisty          Int               @default(0)
+  przeprowadzoneAudyty        Int               @default(0)
+  dodaneDokumenty             Int               @default(0)
+  zamianyZmian                Int               @default(0)
+  kudosyOtrzymane             Int               @default(0)
+  kudosyDane                  Int               @default(0)
+  czasPracyMiesiac            Int               @default(0)
+  czasPracyRok                Int               @default(0)
+  nadgodzinyMiesiac           Int               @default(0)
+  urlopyRoczneDostepne        Int               @default(26)
+  urlopyWykorzystane          Int               @default(0)
+  pozycjaRankinguTygodniowego Int?
+  pozycjaRankinguMiesiecznego Int?
+  createdAt                   DateTime          @default(now())
+  updatedAt                   DateTime          @updatedAt
+  uzytkownik                  Uzytkownik        @relation(fields: [uzytkownikId], references: [id], onDelete: Cascade)
+
+  @@map("statystyki_uzytkownikow")
+}
+
+model Odznaka {
+  id               String             @id @default(cuid())
+  kod              String             @unique
+  nazwa            String
+  opis             String
+  ikona            String
+  kolor            String             @default("bg-yellow-500")
+  kategoria        KategoriaOdznaki
+  warunek          String
+  xpNagroda        Int                @default(100)
+  ukryta           Boolean            @default(false)
+  rzadkosc         String             @default("common")
+  createdAt        DateTime           @default(now())
+  przyznaneOdznaki PrzyznanaOdznaka[]
+
+  @@map("odznaki")
+}
+
+model PrzyznanaOdznaka {
+  id           String     @id @default(cuid())
+  odznakaId    String
+  uzytkownikId String
+  dataZdobycia DateTime   @default(now())
+  zobaczona    Boolean    @default(false)
+  wyrozoniona  Boolean    @default(false)
+  uzytkownik   Uzytkownik @relation(fields: [uzytkownikId], references: [id], onDelete: Cascade)
+  odznaka      Odznaka    @relation(fields: [odznakaId], references: [id], onDelete: Cascade)
+
+  @@unique([odznakaId, uzytkownikId])
+  @@index([uzytkownikId])
+  @@map("przyznane_odznaki")
+}
+
+model HistoriaXP {
+  id           String         @id @default(cuid())
+  uzytkownikId String
+  typ          TypZdarzeniaXP
+  xp           Int
+  opis         String
+  powiazanyId  String?
+  powiazanyTyp String?
+  createdAt    DateTime       @default(now())
+  uzytkownik   Uzytkownik     @relation(fields: [uzytkownikId], references: [id], onDelete: Cascade)
+
+  @@index([uzytkownikId])
+  @@index([createdAt])
+  @@map("historia_xp")
+}
+
+model Kudos {
+  id               String     @id @default(cuid())
+  odUzytkownikaId  String
+  dlaUzytkownikaId String
+  typ              TypKudos
+  wiadomosc        String?
+  publiczne        Boolean    @default(true)
+  zobaczone        Boolean    @default(false)
+  createdAt        DateTime   @default(now())
+  dlaUzytkownika   Uzytkownik @relation("KudosOtrzymane", fields: [dlaUzytkownikaId], references: [id], onDelete: Cascade)
+  odUzytkownika    Uzytkownik @relation("KudosWyslane", fields: [odUzytkownikaId], references: [id], onDelete: Cascade)
+
+  @@index([odUzytkownikaId])
+  @@index([dlaUzytkownikaId])
+  @@index([createdAt])
+  @@map("kudos")
+}
+
+model WpisObecnosci {
+  id                 String          @id @default(cuid())
+  uzytkownikId       String
+  data               DateTime
+  status             StatusObecnosci @default(obecny)
+  godzinaRozpoczecia DateTime?
+  godzinaZakonczenia DateTime?
+  przerwaMint        Int             @default(0)
+  zmiana             Int?
+  projektId          String?
+  uwagi              String?
+  zweryfikowane      Boolean         @default(false)
+  weryfikowalId      String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  projekt            Projekt?        @relation(fields: [projektId], references: [id])
+  uzytkownik         Uzytkownik      @relation(fields: [uzytkownikId], references: [id], onDelete: Cascade)
+
+  @@unique([uzytkownikId, data])
+  @@index([uzytkownikId])
+  @@index([data])
+  @@map("wpisy_obecnosci")
+}
+
+model WniosekUrlopowy {
+  id                      String                  @id @default(cuid())
+  wnioskujacyId           String
+  dataOd                  DateTime
+  dataDo                  DateTime
+  liczbaDni               Int
+  typUrlopu               String                  @default("wypoczynkowy")
+  status                  StatusWnioskuUrlopowego @default(oczekujacy)
+  rozpatrujacyId          String?
+  dataRozpatrzenia        DateTime?
+  powod                   String?
+  komentarzRozpatrujacego String?
+  createdAt               DateTime                @default(now())
+  updatedAt               DateTime                @updatedAt
+  rozpatrujacy            Uzytkownik?             @relation("WnioskiUrlopoweRozpatrzone", fields: [rozpatrujacyId], references: [id])
+  wnioskujacy             Uzytkownik              @relation("WnioskiUrlopoweZlozone", fields: [wnioskujacyId], references: [id], onDelete: Cascade)
+
+  @@index([wnioskujacyId])
+  @@index([status])
+  @@index([dataOd, dataDo])
+  @@map("wnioski_urlopowe")
+}
+
+model ZamianaZmiany {
+  id                          String        @id @default(cuid())
+  proponującyId              String
+  przypisanieProponującegoId String
+  drugaOsobaId                String
+  przypisanieDrugiejOsobyId   String?
+  status                      StatusZamiany @default(propozycja)
+  dataOdpowiedziDrugiejOsoby  DateTime?
+  zatwierdzajacyId            String?
+  dataZatwierdzenia           DateTime?
+  powod                       String?
+  createdAt                   DateTime      @default(now())
+  updatedAt                   DateTime      @updatedAt
+  zatwierdzajacy              Uzytkownik?   @relation("ZamianyZatwierdzone", fields: [zatwierdzajacyId], references: [id])
+  drugaOsoba                  Uzytkownik    @relation("ZamianyOtrzymane", fields: [drugaOsobaId], references: [id], onDelete: Cascade)
+  proponujący                Uzytkownik    @relation("ZamianyProponowane", fields: [proponującyId], references: [id], onDelete: Cascade)
+
+  @@index([proponującyId])
+  @@index([drugaOsobaId])
+  @@index([status])
+  @@map("zamiany_zmian")
+}
+
+model Ogloszenie {
+  id              String        @id @default(cuid())
+  autorId         String
+  typ             TypOgloszenia @default(informacja)
+  tytul           String
+  tresc           String
+  przypiete       Boolean       @default(false)
+  aktywneOd       DateTime      @default(now())
+  aktywneDo       DateTime?
+  polubienia      String        @default("[]")
+  liczbaPolubien  Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  autor           Uzytkownik    @relation(fields: [autorId], references: [id], onDelete: Cascade)
+
+  @@index([autorId])
+  @@index([typ])
+  @@index([przypiete])
+  @@map("ogloszenia")
+}
+
+enum RolaUzytkownika {
+  admin
+  manager
+  audytor
+  pracownik
+  klient
+  gosc
+}
+
+enum StatusKonta {
+  aktywne
+  nieaktywne
+  zablokowane
+  oczekuje_aktywacji
+}
+
+enum TypAkcji {
+  LOGOWANIE
+  WYLOGOWANIE
+  NIEUDANE_LOGOWANIE
+  RESET_HASLA
+  ZMIANA_HASLA
+  AKTYWACJA_KONTA
+  BLOKADA_KONTA
+  UTWORZENIE
+  ODCZYT
+  AKTUALIZACJA
+  USUNIECIE
+  POBRANIE_DOKUMENTU
+  UPLOAD_DOKUMENTU
+  EKSPORT_DANYCH
+  ROZPOCZECIE_AUDYTU
+  ZAKONCZENIE_AUDYTU
+  ZMIANA_ROLI
+  ZMIANA_UPRAWNIEN
+  KONFIGURACJA_SYSTEMU
+}
+
+enum ModulSystemu {
+  AUTH
+  UZYTKOWNICY
+  PROJEKTY
+  CZESCI
+  DOKUMENTY
+  AUDYTY
+  PRZYPISANIA
+  RAPORTY
+  USTAWIENIA
+  POWIADOMIENIA
+}
+
+enum PoziomLogu {
+  INFO
+  WARNING
+  ERROR
+  CRITICAL
+  SECURITY
+}
+
+enum TypPowiadomienia {
+  INFO
+  OSTRZEZENIE
+  BLAD
+  SUKCES
+  ZADANIE
+  PRZYPOMNIENIE
+  AUDYT
+  DOKUMENT
+}
+
+enum StatusPracownika {
+  aktywny
+  nieaktywny
+  l4
+  urlop_dlugookresowy
+}
+
+enum StatusProjektu {
+  planowany
+  w_trakcie
+  zakonczony
+  postoj
+}
+
+enum TypProjektu {
+  Projekt
+  Przyczepnosc
+}
+
+enum KategoriaDokumentu {
+  specyfikacja
+  rysunek
+  norma
+  checklista
+  raport
+  procedura
+  instrukcja
+  szkolenie
+  certyfikat
+  inne
+}
+
+enum TypZadania {
+  audyt
+  czesc
+  przyczepnosc
+  messlehre
+}
+
+enum StatusAudytu {
+  zaplanowany
+  w_trakcie
+  zakonczony
+  anulowany
+}
+
+enum CzestotliwoscZadania {
+  codziennie
+  co_tydzien
+  co_dwa_tygodnie
+  co_miesiac
+  co_kwartal
+  co_rok
+}
+
+enum StatusEksportu {
+  oczekuje
+  w_trakcie
+  zakonczony
+  blad
+}
+
+enum TypKanalu {
+  ogolny
+  zespolowy
+  prywatny
+  grupowy
+}
+
+enum PoziomAlertu {
+  info
+  ostrzezenie
+  blad
+  krytyczny
+}
+
+enum StatusWiadomosci {
+  wyslana
+  doreczona
+  przeczytana
+  usunieta
+}
+
+enum PoziomUzytkownika {
+  stazysta
+  junior
+  regular
+  senior
+  expert
+  master
+}
+
+enum KategoriaOdznaki {
+  obecnosc
+  produktywnosc
+  jakosc
+  zespol
+  dokumenty
+  audyty
+  specjalne
+}
+
+enum TypZdarzeniaXP {
+  OBECNOSC_DZIENNA
+  WYKONANA_CHECKLISTA
+  PRZEPROWADZONY_AUDYT
+  DODANY_DOKUMENT
+  ZAMIANA_ZMIANY
+  STREAK_TYGODNIOWY
+  STREAK_MIESIECZNY
+  KUDOS_OTRZYMANE
+  ODZNAKA_ZDOBYTA
+  AWANS_POZIOMU
+}
+
+enum TypKudos {
+  dziekuje
+  swietna_robota
+  pomocna_dlon
+  inspiracja
+  team_player
+  problem_solver
+}
+
+enum StatusObecnosci {
+  obecny
+  nieobecny
+  urlop
+  chorobowe
+  delegacja
+  szkolenie
+  home_office
+}
+
+enum StatusWnioskuUrlopowego {
+  oczekujacy
+  zatwierdzony
+  odrzucony
+  anulowany
+}
+
+enum StatusZamiany {
+  propozycja
+  zaakceptowana
+  zatwierdzona
+  odrzucona
+  anulowana
+  wykonana
+}
+
+enum TypOgloszenia {
+  informacja
+  pilne
+  gratulacje
+  wydarzenie
+  pytanie
+}
+
+// Nowe enumy dla zadań tygodniowych
+enum PriorytetZadania {
+  niski
+  normalny
+  wysoki
+  pilny
+}
+
+enum StatusZadaniaTyg {
+  do_zrobienia
+  w_trakcie
+  wykonane
+  odlozone
+  przeniesione
+}
+
+enum KategoriaZadania {
+  audyt
+  przyczepnosc
+  dokumenty
+  projekt
+  szkolenie
+  spotkanie
+  inne
+}
+
+// ============================================
+// MODUŁ PRZYCZEPNOŚCI (ADHESION TESTING)
+// ============================================
+
+enum TypMaterialuPrzyczepnosc {
+  skora
+  folia
+  tkanina
+  plastik
+  metal
+  guma
+  kompozyt
+  inne
+}
+
+enum StatusTestu {
+  zaplanowany
+  w_trakcie
+  zakonczony
+  anulowany
+}
+
+enum StronaCzesci {
+  lewa
+  prawa
+  srodek
+  gora
+  dol
+}
+
+enum StatusWyniku {
+  OK
+  OSTRZEZENIE
+  NOK
+}
+
+// Szablon części z definicją punktów pomiarowych
+model SzablonCzesciPrzyczepnosc {
+  id                   String                         @id @default(cuid())
+  nazwa                String
+  sapNumer             String?
+  material             TypMaterialuPrzyczepnosc       @default(inne)
+  strona               StronaCzesci?
+  tolerancjaGraniczna  Float                          // Wartość minimalna (poniżej = NOK)
+  tolerancjaOstrzegawcza Float                        // Wartość ostrzegawcza (poniżej = żółte)
+  jednostka            String                         @default("N")
+  opis                 String?
+  zdjecie              String?                        // Base64 lub URL
+  aktywny              Boolean                        @default(true)
+  projektId            String?
+  createdAt            DateTime                       @default(now())
+  updatedAt            DateTime                       @updatedAt
+  punktyPomiarowe      PunktPomiarowyPrzyczepnosc[]
+  testyPrzyczepnosci   TestPrzyczepnosci[]
+
+  @@index([projektId])
+  @@index([material])
+  @@map("szablony_czesci_przyczepnosc")
+}
+
+// Definicja punktu pomiarowego dla szablonu części
+model PunktPomiarowyPrzyczepnosc {
+  id              String                      @id @default(cuid())
+  nazwa           String                      // np. "Punkt 1", "P1", "A"
+  kolejnosc       Int                         @default(0)
+  opis            String?
+  pozycjaX        Float?                      // Pozycja na schemacie (0-100%)
+  pozycjaY        Float?
+  szablonId       String
+  createdAt       DateTime                    @default(now())
+  szablon         SzablonCzesciPrzyczepnosc   @relation(fields: [szablonId], references: [id], onDelete: Cascade)
+  wyniki          WynikPomiaruPrzyczepnosc[]
+
+  @@index([szablonId])
+  @@map("punkty_pomiarowe_przyczepnosc")
+}
+
+// Test przyczepności (seria pomiarów dla danej części w danym czasie)
+model TestPrzyczepnosci {
+  id                String                      @id @default(cuid())
+  szablonId         String
+  wykonawcaId       String?                     // Kto wykonał test
+  dataTestu         DateTime                    @default(now())
+  status            StatusTestu                 @default(zaplanowany)
+  kwartal           Int?                        // Q1, Q2, Q3, Q4
+  rok               Int?
+  numerPartii       String?                     // Numer partii/LOT
+  komentarz         String?
+  wynikOgolny       StatusWyniku?               // Obliczany na podstawie wyników
+  srednia           Float?                      // Obliczana średnia
+  minimum           Float?
+  maksimum          Float?
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
+  szablon           SzablonCzesciPrzyczepnosc   @relation(fields: [szablonId], references: [id], onDelete: Cascade)
+  wyniki            WynikPomiaruPrzyczepnosc[]
+
+  @@index([szablonId])
+  @@index([dataTestu])
+  @@index([kwartal, rok])
+  @@index([wykonawcaId])
+  @@map("testy_przyczepnosci")
+}
+
+// Pojedynczy wynik pomiaru w punkcie
+model WynikPomiaruPrzyczepnosc {
+  id           String                       @id @default(cuid())
+  testId       String
+  punktId      String
+  wartosc      Float                        // Zmierzona wartość w N
+  status       StatusWyniku                 // OK / OSTRZEZENIE / NOK
+  komentarz    String?
+  dodatkowy    Boolean                      @default(false) // Czy to dodatkowy pomiar
+  createdAt    DateTime                     @default(now())
+  test         TestPrzyczepnosci            @relation(fields: [testId], references: [id], onDelete: Cascade)
+  punkt        PunktPomiarowyPrzyczepnosc   @relation(fields: [punktId], references: [id], onDelete: Cascade)
+
+  @@index([testId])
+  @@index([punktId])
+  @@index([status])
+  @@map("wyniki_pomiarow_przyczepnosc")
+}

@@ -1,0 +1,42 @@
+=== 1. SQLite Tables ===
+_prisma_migrations   dokumenty_tagi       pytania_checklisty 
+audyty               komentarze_tygodnie  tagi               
+checklisty           kwalifikacje         urlopy_tygodnie    
+czesci_projektow     odpowiedzi_audytow   uwagi_projektow_kw 
+dokumenty            projekty             uzytkownicy        
+dokumenty_pytania    przypisania          zalaczniki         
+
+=== 2. SQLite projekty count ===
+4
+
+=== 3. SQLite uzytkownicy count ===
+4
+
+=== 4. PostgreSQL Tables ===
+     table_name      
+---------------------
+ urlopy_tygodnie
+ komentarze_tygodnie
+ projekty
+ dokumenty
+ dokumenty_tagi
+ tagi
+ uzytkownicy
+ zalaczniki
+ uwagi_projektow_kw
+ przypisania
+ checklisty
+ audyty
+ odpowiedzi_audytow
+ kwalifikacje
+ czesci_projektow
+ pytania_checklisty
+(16 rows)
+
+
+=== 5. PostgreSQL projekty count ===
+ count 
+-------
+     0
+(1 row)
+

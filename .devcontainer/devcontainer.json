@@ -1,0 +1,27 @@
+{
+  "name": "KappaPlanung",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:22",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "postCreateCommand": "npm install && npm run db:setup",
+  "postStartCommand": "npm run db:check",
+  "forwardPorts": [3000, 5555],
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "Prisma.prisma",
+        "bradlc.vscode-tailwindcss",
+        "esbenp.prettier-vscode",
+        "dbaeumer.vscode-eslint"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "esbenp.prettier-vscode"
+      }
+    }
+  },
+  "mounts": [
+    "source=kappaplanung-db,target=/workspaces/kappaplanung/prisma/data,type=volume"
+  ]
+}
